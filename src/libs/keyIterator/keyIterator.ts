@@ -3,6 +3,8 @@ import { HDNodeWallet, Mnemonic, Wallet } from 'ethers'
 
 import {
   HD_PATH_TEMPLATE_TYPE,
+  RAILGUN_VIEWING_DERIVATION_TEMPLATE,
+  RAILGUN_SPENDING_DERIVATION_TEMPLATE,
   SMART_ACCOUNT_SIGNER_KEY_DERIVATION_OFFSET
 } from '../../consts/derivation'
 import { SelectedAccountForImport } from '../../interfaces/account'
@@ -11,6 +13,7 @@ import { Key } from '../../interfaces/keystore'
 import { getHdPathFromTemplate } from '../../utils/hdPath'
 import { isDerivedForSmartAccountKeyOnly } from '../account/account'
 import { getDefaultKeyLabel, getExistingKeyLabel } from '../keys/keys'
+import { RailgunAccount } from 'railgun-mini-utils/src/wallet-utils';
 
 export function isValidPrivateKey(value: string): boolean {
   try {
@@ -208,6 +211,40 @@ export class KeyIterator implements KeyIteratorInterface {
         ]
       })
     })
+  }
+
+  async retrieveRailgunAccountKeys(index: number) {
+    if (!this.#seedPhrase) return null;
+    const spending = getPrivateKeyFromSeed(this.#seedPhrase, this.#seedPassphrase, index, RAILGUN_SPENDING_DERIVATION_TEMPLATE);
+    const viewing = getPrivateKeyFromSeed(this.#seedPhrase, this.#seedPassphrase, index, RAILGUN_VIEWING_DERIVATION_TEMPLATE);
+
+    const railgunAccount = RailgunAccount.fromPrivateKeys(spending, viewing);
+    const zkAddress = await railgunAccount.getRailgunAddress();
+
+    return {
+      spending: {
+        addr: zkAddress,
+        type: 'internal' as 'internal',
+        label: `Railgun Account ${index}`,
+        privateKey: spending,
+        dedicatedToOneSA: false,
+        meta: {
+          createdAt: new Date().getTime(),
+          railgunType: 'spending'
+        }
+      },
+      viewing: {
+        addr: zkAddress,
+        type: 'internal' as 'internal',
+        label: `Railgun Account ${index}`,
+        privateKey: viewing,
+        dedicatedToOneSA: false,
+        meta: {
+          createdAt: new Date().getTime(),
+          railgunType: 'viewing'
+        }
+      }
+    };
   }
 
   isSeedMatching(seedPhraseToCompareWith: string) {
