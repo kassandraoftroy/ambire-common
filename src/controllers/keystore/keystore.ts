@@ -40,6 +40,7 @@ import shortenAddress from '../../utils/shortenAddress'
 import { generateUuid } from '../../utils/uuid'
 import wait from '../../utils/wait'
 import EventEmitter from '../eventEmitter/eventEmitter'
+import { RailgunAccount } from 'railgun-mini-utils/src/wallet-utils'
 
 const scryptDefaults = { N: 131072, r: 8, p: 1, dkLen: 64 }
 const CIPHER = 'aes-128-ctr'
@@ -696,7 +697,7 @@ export class KeystoreController extends EventEmitter implements IKeystoreControl
         }
       })
       // No need to re-add keys that are already added, private key never changes
-      .filter(({ addr, type }) => !keys.some((x) => x.addr === addr && x.type === type))
+      .filter(({ addr, type, meta }) => !keys.some((x) => x.addr === addr && x.type === type && x.meta.railgunType === meta.railgunType))
 
     if (!newKeys.length) return
 
@@ -876,6 +877,31 @@ export class KeystoreController extends EventEmitter implements IKeystoreControl
 
     // @ts-ignore TODO: Figure out the correct type definition
     return new SignerInitializer(key)
+  }
+
+  async getRailgunSigner(keyAddress: Key['addr']) {
+    await this.initialLoadPromise
+    const keys = this.#keystoreKeys
+    const spendingKey = keys.find((x: StoredKey) => x.addr === keyAddress && x.meta.railgunType === 'spending' && x.type === 'internal')
+    const viewingKey = keys.find((x: StoredKey) => x.addr === keyAddress && x.meta.railgunType === 'viewing' && x.type === 'internal')
+
+    if (!spendingKey || !viewingKey) throw new Error('keystore: railgun not found');
+    if (!this.isUnlocked) throw new Error('keystore: not unlocked');
+
+    const encryptedBytesSpending = getBytes(spendingKey.privKey as string)
+    const encryptedBytesViewing = getBytes(viewingKey.privKey as string)
+    // @ts-ignore
+    const counter = new aes.Counter(this.#mainKey.iv)
+    // @ts-ignore
+    const aesCtr = new aes.ModeOfOperation.ctr(this.#mainKey.key, counter)
+    
+    const decryptedBytesSpending = aesCtr.decrypt(encryptedBytesSpending)
+    const decryptedSpendingPriv = aes.utils.hex.fromBytes(decryptedBytesSpending)
+    const decryptedBytesViewing = aesCtr.decrypt(encryptedBytesViewing)
+    const decryptedViewingPriv = aes.utils.hex.fromBytes(decryptedBytesViewing)
+
+
+    return RailgunAccount.fromPrivateKeys(decryptedSpendingPriv, decryptedViewingPriv)
   }
 
   async getSavedSeed(id: string) {

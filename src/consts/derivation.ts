@@ -19,11 +19,16 @@ export const BIP44_LEDGER_DERIVATION_TEMPLATE = "m/44'/60'/<account>'/0/0"
  */
 export const LEGACY_POPULAR_DERIVATION_TEMPLATE = "m/44'/60'/0'/<account>"
 
+export const RAILGUN_VIEWING_DERIVATION_TEMPLATE = "m/420'/1984'/0'/0'/<account>'"
+export const RAILGUN_SPENDING_DERIVATION_TEMPLATE = "m/44'/1984'/0'/0'/<account>'"
+
 // eslint-disable-next-line @typescript-eslint/naming-convention
 export type HD_PATH_TEMPLATE_TYPE =
   | typeof BIP44_STANDARD_DERIVATION_TEMPLATE
   | typeof BIP44_LEDGER_DERIVATION_TEMPLATE
   | typeof LEGACY_POPULAR_DERIVATION_TEMPLATE
+  | typeof RAILGUN_VIEWING_DERIVATION_TEMPLATE
+  | typeof RAILGUN_SPENDING_DERIVATION_TEMPLATE
 
 export interface DerivationOption {
   label: string
